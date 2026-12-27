@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multimodal Fetal Health Risk Predictor</title>
+<style>
+  :root{
+    --bg:#f4f7fa; --panel:#ffffff; --ink:#132033; --muted:#5b6b80;
+    --line:#dde5ee; --brand:#0e7c86; --brand2:#1a9aa6; --brand-soft:#e2f2f3;
+    --accent:#3d5a99; --warn:#b6552a; --danger:#c0392b; --ok:#2e8b57;
+    --low:#2e8b57; --mod:#d79412; --high:#c0392b;
+    --shadow:0 1px 3px rgba(20,40,70,.08),0 8px 24px rgba(20,40,70,.06);
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0f151d; --panel:#172230; --ink:#e7eef7; --muted:#9fb0c3;
+      --line:#28384a; --brand:#2bb6c2; --brand2:#36c6d2;
+      --brand-soft:#123038; --accent:#7f9bd6; --shadow:0 1px 3px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+    line-height:1.5; font-size:15px;
+  }
+  a{color:var(--brand)}
+  header.top{
+    background:linear-gradient(120deg,var(--brand),var(--brand2));
+    color:#fff; padding:16px 22px;
+  }
+  header.top h1{margin:0;font-size:1.22rem;font-weight:650;letter-spacing:.2px}
+  header.top p{margin:3px 0 0;font-size:.82rem;opacity:.92}
+  .disclaimer{
+    background:#fffbe6; color:#6a4d00;
+    border-bottom:1px solid #f0e3a8; font-size:.8rem; padding:7px 22px;
+    display:flex; gap:8px; align-items:center;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]) .disclaimer{background:#2a2410;color:#e8d79a;border-color:#4a3f17}
+  }
+  .wrap{max-width:1060px;margin:0 auto;padding:0 18px 60px}
+  nav.tabs{
+    display:flex; flex-wrap:wrap; gap:4px; margin:18px 0 20px;
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:6px; box-shadow:var(--shadow); position:sticky; top:10px; z-index:5;
+  }
+  nav.tabs button{
+    border:0; background:transparent; color:var(--muted); cursor:pointer;
+    padding:9px 13px; border-radius:9px; font-size:.86rem; font-weight:550;
+    font-family:inherit; white-space:nowrap;
+  }
+  nav.tabs button:hover{background:var(--brand-soft);color:var(--brand)}
+  nav.tabs button.active{background:var(--brand);color:#fff}
+  .page{display:none; animation:fade .25s ease}
+  .page.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:20px 22px; box-shadow:var(--shadow); margin-bottom:18px;
+  }
+  .card h2{margin:0 0 4px;font-size:1.12rem}
+  .card h3{margin:18px 0 8px;font-size:.98rem;color:var(--brand)}
+  .sub{color:var(--muted);font-size:.86rem;margin:0 0 14px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media(max-width:760px){.grid2,.grid3{grid-template-columns:1fr}}
+  label.fld{display:block;margin:0 0 12px;font-size:.84rem;font-weight:600;color:var(--ink)}
+  label.fld span.hint{display:block;font-weight:400;color:var(--muted);font-size:.76rem;margin-top:2px}
+  input[type=number],select{
+    width:100%; margin-top:5px; padding:9px 10px; border:1px solid var(--line);
+    border-radius:9px; background:var(--bg); color:var(--ink); font-size:.9rem; font-family:inherit;
+  }
+  input:focus,select:focus{outline:2px solid var(--brand-soft);border-color:var(--brand)}
+  .btn{
+    border:0;cursor:pointer;font-family:inherit;font-weight:600;font-size:.9rem;
+    padding:11px 20px;border-radius:10px;background:var(--brand);color:#fff;
+  }
+  .btn:hover{background:var(--brand2)}
+  .btn.ghost{background:var(--brand-soft);color:var(--brand)}
+  .btn.ghost:hover{background:#d0e9ea}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+  .drop{
+    border:2px dashed var(--line); border-radius:var(--radius); padding:26px;
+    text-align:center; color:var(--muted); cursor:pointer; background:var(--bg);
+  }
+  .drop:hover{border-color:var(--brand);color:var(--brand)}
+  canvas{image-rendering:auto;border-radius:10px;border:1px solid var(--line);background:#000}
+  .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.72rem;font-weight:700;letter-spacing:.3px}
+  .kv{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line);font-size:.86rem}
+  .kv:last-child{border:0}
+  .kv b{font-variant-numeric:tabular-nums}
+  .big-prob{font-size:3.1rem;font-weight:750;line-height:1;font-variant-numeric:tabular-nums}
+  .tag-low{background:#e4f3ea;color:var(--low)} .tag-mod{background:#fbf0d6;color:#9a6c0a} .tag-high{background:#fbe3e0;color:var(--high)}
+  table.mini{width:100%;border-collapse:collapse;font-size:.82rem}
+  table.mini th,table.mini td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  table.mini th{color:var(--muted);font-weight:600}
+  .note{background:var(--brand-soft);border-left:3px solid var(--brand);padding:10px 14px;border-radius:0 9px 9px 0;font-size:.83rem;margin:14px 0}
+  .muted{color:var(--muted)}
+  .steps-hint{font-size:.8rem;color:var(--muted);margin-top:10px}
+  ul.clean{margin:8px 0;padding-left:20px} ul.clean li{margin:4px 0}
+  .flex{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+  .flex>div{flex:1;min-width:230px}
+  footer{color:var(--muted);font-size:.78rem;text-align:center;padding:24px 10px}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.76rem;color:var(--muted);margin-top:8px}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .report-sheet ul.clean{margin:2px 0}
+  @media print{
+    header.top,.disclaimer,nav.tabs,footer,.no-print{display:none !important}
+    body{background:#fff;color:#000}
+    .wrap{max-width:none;margin:0;padding:0}
+    .page{display:none !important}
+    #p-report{display:block !important}
+    #reportEmpty{display:none !important}
+    .card{box-shadow:none;border:1px solid #bbb;margin:0;break-inside:avoid}
+    .report-sheet{padding:10px}
+    canvas{border:1px solid #bbb}
+    @page{margin:12mm}
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Multimodal AI-Based Fetal Health Risk Predictor</h1>
+  <p>Ultrasound image + clinical parameters &rarr; feature-level fusion &rarr; CHD risk estimate with explanations &middot; Phase-2 functional prototype</p>
+</header>
+<div class="disclaimer">&#9888;&#65039; <span><b>Research &amp; learning use only.</b> Outputs are decision-support signals, <b>not a diagnosis</b>. Any clinical decision must be made by a trained doctor.</span></div>
+
+<div class="wrap">
+  <nav class="tabs" id="tabs">
+    <button data-p="home" class="active">Overview</button>
+    <button data-p="image">1 &middot; Ultrasound</button>
+    <button data-p="imgrisk">2 &middot; Image analysis</button>
+    <button data-p="clinical">3 &middot; Clinical form</button>
+    <button data-p="risk">4 &middot; Risk result</button>
+    <button data-p="explain">5 &middot; Explanations</button>
+    <button data-p="report">Report</button>
+    <button data-p="metrics">Metrics &amp; experiments</button>
+    <button data-p="about">About the model</button>
+  </nav>
+
+  <!-- ============ HOME ============ -->
+  <section class="page active" id="p-home">
+    <div class="card">
+      <h2>What this prototype does</h2>
+      <p class="sub">An end-to-end, fully offline demonstration of the pipeline described in the Phase-1 project report.</p>
+      <p>This tool predicts <b>congenital heart disease (CHD) / fetal-health risk</b> by combining two sources of information the way a clinician does &mdash; the <b>ultrasound image</b> and the mother's <b>clinical parameters</b> &mdash; and then explains its answer. It implements the four-step dashboard flow from Appendix B of the report.</p>
+
+      <h3>Architecture (Appendix A)</h3>
+      <div id="archDiagram"></div>
+
+      <div class="grid3" style="margin-top:18px">
+        <div class="card" style="margin:0">
+          <div class="pill" style="background:var(--brand-soft);color:var(--brand)">IMAGE BRANCH</div>
+          <p style="font-size:.85rem;margin:10px 0 0">Resize &rarr; grayscale &rarr; normalize &rarr; extract image features (intensity, contrast, edge density). Stands in for the Phase-2 transfer-learning CNN.</p>
+        </div>
+        <div class="card" style="margin:0">
+          <div class="pill" style="background:var(--brand-soft);color:var(--brand)">CLINICAL BRANCH</div>
+          <p style="font-size:.85rem;margin:10px 0 0">Clean &rarr; impute missing values &rarr; encode &rarr; scale &rarr; logistic-regression baseline over 12 risk factors.</p>
+        </div>
+        <div class="card" style="margin:0">
+          <div class="pill" style="background:var(--brand-soft);color:var(--brand)">FUSION + XAI</div>
+          <p style="font-size:.85rem;margin:10px 0 0">Concatenate both feature sets &rarr; one classifier &rarr; risk probability, with Grad-CAM-style heatmap &amp; SHAP-style explanations.</p>
+        </div>
+      </div>
+      <div class="note">To try it: open <b>1 &middot; Ultrasound</b> and upload any image (or use the demo sample), view the <b>2 &middot; Image analysis</b>, fill the <b>3 &middot; Clinical form</b>, then open <b>4 &middot; Risk result</b>.</div>
+      <div class="btnrow"><button class="btn" onclick="go('image')">Start the demo &rarr;</button></div>
+    </div>
+  </section>
+
+  <!-- ============ IMAGE ============ -->
+  <section class="page" id="p-image">
+    <div class="card">
+      <h2>Step 1 &mdash; Upload ultrasound image</h2>
+      <p class="sub">The image is preprocessed exactly as it would be before the CNN: resized to 224&times;224, converted to grayscale, and intensity-normalized.</p>
+      <div class="grid2">
+        <div>
+          <div class="drop" id="drop" onclick="document.getElementById('file').click()">
+            <div style="font-size:1.6rem">&#128194;</div>
+            <div><b>Click to choose an ultrasound image</b></div>
+            <div style="font-size:.8rem;margin-top:4px">JPG / PNG &middot; stays on this computer, nothing is uploaded</div>
+          </div>
+          <input type="file" id="file" accept="image/*" style="display:none">
+          <div class="btnrow">
+            <button class="btn ghost" onclick="loadDemoImage()">Use a demo sample image</button>
+          </div>
+          <div class="steps-hint">No real patient data is needed to demonstrate the app &mdash; the demo sample is a synthetic ultrasound-like image generated in your browser.</div>
+        </div>
+        <div>
+          <h3 style="margin-top:0">Preprocessed (224&times;224)</h3>
+          <div class="flex">
+            <div style="flex:0 0 auto">
+              <canvas id="procCanvas" width="224" height="224" style="width:200px;height:200px"></canvas>
+              <div class="muted" style="font-size:.76rem;text-align:center;margin-top:4px">normalized grayscale</div>
+            </div>
+            <div style="flex:1;min-width:160px">
+              <div id="imgFeatures"><p class="muted" style="font-size:.85rem">No image loaded yet.</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="btnrow"><button class="btn" onclick="go('imgrisk')" id="toClinical" disabled>Next: image risk analysis &rarr;</button></div>
+    </div>
+  </section>
+
+  <!-- ============ IMAGE RISK ANALYSIS (new step 2) ============ -->
+  <section class="page" id="p-imgrisk">
+    <div class="card" id="imgRiskEmpty">
+      <h2>Step 2 &mdash; Image risk analysis</h2>
+      <p class="sub">Upload an ultrasound in step 1 first &mdash; the image-only analysis will appear here.</p>
+      <button class="btn ghost" onclick="go('image')">Go to image upload</button>
+    </div>
+    <div id="imgRiskResult" style="display:none">
+      <div class="card">
+        <h2>Step 2 &mdash; Image-only risk analysis (E1)</h2>
+        <p class="sub">A first assessment from the ultrasound alone, before any clinical information is added.</p>
+        <div class="flex">
+          <div style="flex:0 0 auto;text-align:center;min-width:200px">
+            <div class="big-prob" id="imgProbNum">--</div>
+            <div class="muted" style="font-size:.8rem">image-only risk probability</div>
+            <div style="margin-top:10px"><span class="pill" id="imgRiskLevel">--</span></div>
+          </div>
+          <div style="flex:1;min-width:240px">
+            <div id="imgGauge"></div>
+            <div class="legend">
+              <span><span class="sw" style="background:var(--low)"></span>Low &lt;15%</span>
+              <span><span class="sw" style="background:var(--mod)"></span>Moderate 15&ndash;40%</span>
+              <span><span class="sw" style="background:var(--high)"></span>High &ge;40%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h3 style="margin-top:0">Image saliency (Grad-CAM-style)</h3>
+          <canvas id="camCanvas2" width="224" height="224" style="width:220px;height:220px"></canvas>
+          <p class="muted" style="font-size:.78rem;margin-top:10px">Hot regions are where the image has the most structure/detail &mdash; the areas a trained CNN would attend to.</p>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0">What drove the image score</h3>
+          <p class="muted" style="font-size:.8rem;margin:0 0 6px">Contribution of each image feature (red raises risk, blue lowers it).</p>
+          <div id="imgShapChart"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="note" style="margin:0 0 12px">This is only half the picture. Next, add the clinical parameters &mdash; the two branches are then fused for the final estimate.</div>
+        <div class="btnrow"><button class="btn" onclick="go('clinical')">Proceed to clinical form &rarr;</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CLINICAL ============ -->
+  <section class="page" id="p-clinical">
+    <div class="card">
+      <h2>Step 3 &mdash; Clinical parameters</h2>
+      <p class="sub">Leave any field blank to test missing-value handling &mdash; it will be imputed (median / most common) and flagged, as described in requirement R4. Hover the labels for typical ranges.</p>
+      <div class="grid3" id="clinicalForm"></div>
+      <div class="btnrow">
+        <button class="btn" onclick="computeAndGo()">Combine with image &rarr; risk result</button>
+        <button class="btn ghost" onclick="fillExample('low')">Example: low risk</button>
+        <button class="btn ghost" onclick="fillExample('high')">Example: higher risk</button>
+        <button class="btn ghost" onclick="clearForm()">Clear</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RISK ============ -->
+  <section class="page" id="p-risk">
+    <div class="card" id="riskEmpty">
+      <h2>Step 4 &mdash; Risk result</h2>
+      <p class="sub">Complete steps 1&ndash;3, then press <b>Combine with image</b>. Your fused result will appear here.</p>
+      <button class="btn ghost" onclick="go('clinical')">Go to clinical form</button>
+    </div>
+    <div id="riskResult" style="display:none">
+      <div class="card">
+        <h2>Step 4 &mdash; Combined (fused) risk estimate</h2>
+        <p class="sub">Feature-level fusion of the image branch and clinical branch (experiment E3).</p>
+        <div class="flex">
+          <div style="flex:0 0 auto;text-align:center;min-width:220px">
+            <div class="big-prob" id="probNum">--</div>
+            <div class="muted" style="font-size:.8rem">estimated risk probability</div>
+            <div style="margin-top:10px"><span class="pill" id="riskLevel">--</span></div>
+          </div>
+          <div style="flex:1;min-width:260px">
+            <div id="gauge"></div>
+            <div class="legend">
+              <span><span class="sw" style="background:var(--low)"></span>Low &lt;15%</span>
+              <span><span class="sw" style="background:var(--mod)"></span>Moderate 15&ndash;40%</span>
+              <span><span class="sw" style="background:var(--high)"></span>High &ge;40%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Both analyses combined</h3>
+        <p class="sub">The image-only read from step 2 and the clinical read, side by side, then fused above.</p>
+        <div class="grid2" id="combineSummary"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Unimodal vs. multimodal (experiments E1 / E2 / E3)</h3>
+        <p class="sub">The same input scored by each model, so you can see what fusion adds.</p>
+        <div id="modelCompare"></div>
+      </div>
+      <div class="btnrow"><button class="btn" onclick="go('explain')">See why &rarr; explanations</button><button class="btn ghost" onclick="go('report')">Printable report &rarr;</button></div>
+    </div>
+  </section>
+
+  <!-- ============ EXPLAIN ============ -->
+  <section class="page" id="p-explain">
+    <div class="card" id="explainEmpty">
+      <h2>Step 5 &mdash; Explanations</h2>
+      <p class="sub">Run a prediction first (step 4). Explanations will appear here.</p>
+    </div>
+    <div id="explainResult" style="display:none">
+      <div class="card">
+        <h2>Step 5 &mdash; Why the model answered this way</h2>
+        <p class="sub">Grad-CAM-style image saliency and SHAP-style clinical contributions (R7).</p>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h3 style="margin-top:0">Image saliency (Grad-CAM-style)</h3>
+          <div class="flex">
+            <div style="flex:0 0 auto">
+              <canvas id="camCanvas" width="224" height="224" style="width:220px;height:220px"></canvas>
+            </div>
+          </div>
+          <div class="legend">
+            <span><span class="sw" style="background:#2b3a67"></span>low attention</span>
+            <span><span class="sw" style="background:#f2c744"></span></span>
+            <span><span class="sw" style="background:#c0392b"></span>high attention</span>
+          </div>
+          <p class="muted" style="font-size:.78rem;margin-top:10px">Highlights image regions with the most structure/detail. This gradient-based saliency stands in for Grad-CAM over the Phase-2 CNN.</p>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0">Clinical contributions (SHAP-style)</h3>
+          <p class="muted" style="font-size:.8rem;margin:0 0 6px">Red pushes risk <b>up</b>, blue pushes it <b>down</b>. For a linear model these are exact SHAP values (weight &times; standardized value).</p>
+          <div id="shapChart"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ REPORT ============ -->
+  <section class="page" id="p-report">
+    <div class="card" id="reportEmpty">
+      <h2>Case report</h2>
+      <p class="sub">Run a prediction first (steps 1&ndash;4). A printable one-page summary will appear here.</p>
+      <button class="btn ghost" onclick="go('clinical')">Go to clinical form</button>
+    </div>
+    <div id="reportResult" style="display:none">
+      <div class="btnrow no-print" style="margin-bottom:14px">
+        <button class="btn" onclick="window.print()">&#128424;&#65039; Print / Save as PDF</button>
+        <span class="muted" style="font-size:.8rem;align-self:center">Opens your browser's print dialog &mdash; pick a printer or &ldquo;Save as PDF&rdquo;.</span>
+      </div>
+      <div class="card report-sheet">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;border-bottom:2px solid var(--brand);padding-bottom:10px;margin-bottom:14px">
+          <div>
+            <div style="font-size:1.15rem;font-weight:700;color:var(--brand)">Fetal Health Risk Report</div>
+            <div class="muted" style="font-size:.8rem">Multimodal AI prototype &middot; research &amp; learning use only &mdash; not a diagnosis</div>
+          </div>
+          <div class="muted" style="font-size:.78rem;text-align:right" id="repMeta"></div>
+        </div>
+        <div class="flex">
+          <div style="flex:0 0 auto;text-align:center;min-width:180px" id="repHeadline"></div>
+          <div style="flex:1;min-width:220px" id="repTable"></div>
+        </div>
+        <div class="grid2" style="margin-top:16px">
+          <div>
+            <h3 style="margin:0 0 8px">Ultrasound</h3>
+            <div class="flex">
+              <div style="flex:0 0 auto"><canvas id="reportProc" width="224" height="224" style="width:150px;height:150px"></canvas><div class="muted" style="font-size:.72rem;text-align:center">preprocessed</div></div>
+              <div style="flex:0 0 auto"><canvas id="reportCam" width="224" height="224" style="width:150px;height:150px"></canvas><div class="muted" style="font-size:.72rem;text-align:center">saliency</div></div>
+            </div>
+          </div>
+          <div>
+            <h3 style="margin:0 0 8px">Main contributing factors</h3>
+            <div style="font-size:.82rem;margin-bottom:6px"><b>Clinical:</b><ul class="clean" id="repClin" style="margin-top:4px"></ul></div>
+            <div style="font-size:.82rem"><b>Image:</b><ul class="clean" id="repImg" style="margin-top:4px"></ul></div>
+          </div>
+        </div>
+        <h3 style="margin:16px 0 8px">Clinical inputs</h3>
+        <div class="grid3" id="repInputs" style="gap:0 18px"></div>
+        <p class="muted" style="font-size:.74rem;margin-top:14px;border-top:1px solid var(--line);padding-top:8px">* value was missing and imputed. This report is produced by a research prototype using literature-informed weights and classical image features; it is not a validated medical device and must not be used for clinical decisions. Final interpretation rests with a qualified clinician.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ METRICS ============ -->
+  <section class="page" id="p-metrics">
+    <div class="card">
+      <h2>Metrics &amp; planned experiments</h2>
+      <p class="sub">The three models are run live on a <b>synthetic validation set</b> generated in your browser, and the metrics from the report's evaluation plan (R6) are computed from the predictions. This demonstrates the metrics pipeline; real numbers come from the paired dataset in Phase&nbsp;2.</p>
+      <div class="btnrow">
+        <button class="btn" onclick="runEval()">Run evaluation on synthetic data</button>
+        <select id="prevSel" style="width:auto">
+          <option value="0.07">CHD prevalence 7% (realistic, imbalanced)</option>
+          <option value="0.2">20%</option>
+          <option value="0.5">50% (balanced)</option>
+        </select>
+      </div>
+      <div id="evalOut" style="margin-top:16px"></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Planned experiments (Appendix C)</h3>
+      <table class="mini">
+        <tr><th>ID</th><th>Input</th><th>Purpose</th></tr>
+        <tr><td>E1</td><td>Images only</td><td>Image-only baseline</td></tr>
+        <tr><td>E2</td><td>Clinical values only</td><td>Clinical-only baseline</td></tr>
+        <tr><td>E3</td><td>Images + clinical</td><td>Fusion model (main result)</td></tr>
+        <tr><td>E4</td><td>E3 without class weights</td><td>Effect of imbalance handling</td></tr>
+        <tr><td>E5</td><td>E3 with one modality removed</td><td>Ablation: what each adds</td></tr>
+        <tr><td>E6</td><td>Grad-CAM + SHAP on E3</td><td>Check explanations are sensible</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ ABOUT ============ -->
+  <section class="page" id="p-about">
+    <div class="card">
+      <h2>About the model (honesty note for the viva)</h2>
+      <p class="sub">What is real in this prototype, and what is planned for Phase 2.</p>
+      <h3>What is genuinely working</h3>
+      <ul class="clean">
+        <li><b>Clinical branch:</b> a real logistic-regression classifier over 12 standardized risk factors, with median/most-common imputation and missing-value flags.</li>
+        <li><b>Image preprocessing &amp; feature extraction:</b> real resize, grayscale, normalization and gradient/contrast features computed from the uploaded image.</li>
+        <li><b>Feature-level fusion:</b> one classifier over the concatenated image + clinical features (E3), compared against image-only (E1) and clinical-only (E2).</li>
+        <li><b>SHAP explanations:</b> for a linear model the SHAP value of a feature is exactly its weight times its standardized value &mdash; these are computed, not illustrated.</li>
+        <li><b>Metrics pipeline:</b> confusion matrix, accuracy, precision, recall/sensitivity, specificity, F1 and ROC-AUC computed live from predictions.</li>
+      </ul>
+      <h3>What is a Phase-2 stand-in (and will be replaced)</h3>
+      <ul class="clean">
+        <li>The <b>transfer-learning CNN</b> (ResNet/DenseNet/EfficientNet) is replaced here by classical image features; the API is the same (image &rarr; feature vector).</li>
+        <li>The <b>Grad-CAM heatmap</b> uses image-gradient saliency instead of CNN gradients.</li>
+        <li>The model <b>weights are literature-informed, not trained</b>, because no paired dataset has been secured yet; the evaluation uses synthetic data.</li>
+      </ul>
+      <div class="note">This is deliberately honest and matches the report: Phase 1 delivered the survey + design; this app delivers a working, explainable, offline pipeline (&gt;40%), ready to swap in the trained CNN and real weights once the paired dataset is obtained.</div>
+      <h3>How to run it</h3>
+      <p style="font-size:.86rem">Copy this single <code>FetalRiskPredictor.html</code> file to any computer and double-click it &mdash; it opens in the browser and works fully offline. No installation, no internet, no Python.</p>
+    </div>
+  </section>
+
+  <footer>Multimodal Fetal Health Risk Predictor &middot; Phase-2 prototype for REVA University major project &middot; Research use only</footer>
+</div>
+
+<script>
+/* =================== navigation =================== */
+function go(p){
+  document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+  document.getElementById('p-'+p).classList.add('active');
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active', b.dataset.p===p));
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.p));
+
+/* =================== state =================== */
+const STATE = { img:null, clinical:null, result:null };
+
+/* =================== clinical model =================== */
+// Each feature: key,label,hint,type(num/bin), mean,sd (for num), weight (logit, on standardized value for num / raw 0-1 for bin)
+const BASE = -2.59; // sigmoid(-2.59) ~= 0.07 base prevalence
+const CLIN = [
+  {key:'age',   label:'Maternal age',           hint:'years (typical 18–45)',      type:'num', mean:29, sd:6,   w:0.25},
+  {key:'ga',    label:'Gestational age at scan', hint:'weeks (typical 18–28)',      type:'num', mean:22, sd:4,   w:-0.05},
+  {key:'bmi',   label:'Maternal BMI',            hint:'kg/m² (typical 18–35)',      type:'num', mean:26, sd:5,   w:0.20},
+  {key:'nt',    label:'Nuchal translucency',     hint:'mm (typical 1.0–3.0)',       type:'num', mean:1.8,sd:0.6, w:0.90},
+  {key:'hba1c', label:'Maternal HbA1c',          hint:'% (typical 4.5–7.0)',        type:'num', mean:5.4,sd:0.8, w:0.50},
+  {key:'dm',    label:'Pre-gestational diabetes',hint:'',                           type:'bin', w:0.80},
+  {key:'fh',    label:'Family history of CHD',   hint:'',                           type:'bin', w:0.70},
+  {key:'prev',  label:'Previous child with CHD', hint:'',                           type:'bin', w:1.10},
+  {key:'inf',   label:'1st-trimester infection', hint:'e.g. rubella',              type:'bin', w:0.60},
+  {key:'ter',   label:'Teratogenic medication',  hint:'exposure in pregnancy',     type:'bin', w:0.70},
+  {key:'folic', label:'Folic acid supplement',   hint:'protective',                 type:'bin', w:-0.40},
+  {key:'smoke', label:'Smoking / alcohol',       hint:'during pregnancy',          type:'bin', w:0.40},
+];
+// image features: computed from the picture; nominal mean/sd for standardization
+const IMG = [
+  {key:'intensity', label:'Mean intensity', mean:0.45, sd:0.15, w:0.20},
+  {key:'contrast',  label:'Contrast (std)', mean:0.18, sd:0.06, w:0.35},
+  {key:'edges',     label:'Edge density',   mean:0.12, sd:0.05, w:0.30},
+];
+
+function sigmoid(x){return 1/(1+Math.exp(-x));}
+
+// returns {z, contrib} per feature + total logit
+function clinicalContribs(data){
+  let logit = BASE, out=[];
+  for(const f of CLIN){
+    let v = data[f.key];
+    let z, c;
+    if(f.type==='num'){ z=(v - f.mean)/f.sd; c=f.w*z; }
+    else { z=v?1:0; c=f.w*z; }
+    logit += c;
+    out.push({key:f.key,label:f.label,contrib:c,value:v,type:f.type,imputed:data._imputed&&data._imputed[f.key]});
+  }
+  return {logit,out};
+}
+function imageContribs(feat){
+  let logit = BASE, out=[];
+  for(const f of IMG){
+    let z=((feat?feat[f.key]:f.mean) - f.mean)/f.sd;
+    let c=f.w*z;
+    logit+=c;
+    out.push({key:f.key,label:f.label,contrib:c,value:feat?feat[f.key]:null});
+  }
+  return {logit,out};
+}
+// fusion = base + clinical contribs + image contribs (one classifier over concatenated features)
+function fusionLogit(cl, im){ return BASE + (cl.logit-BASE) + (im.logit-BASE); }
+
+function levelOf(p){ return p<0.15?['LOW','tag-low','var(--low)']: p<0.40?['MODERATE','tag-mod','var(--mod)']:['HIGH','tag-high','var(--high)']; }
+
+/* =================== build clinical form =================== */
+function buildForm(){
+  const host=document.getElementById('clinicalForm'); host.innerHTML='';
+  for(const f of CLIN){
+    const l=document.createElement('label'); l.className='fld';
+    if(f.type==='num'){
+      l.innerHTML=`${f.label}<span class="hint">${f.hint}</span><input type="number" step="any" id="c_${f.key}" placeholder="(blank = missing)">`;
+    } else {
+      l.innerHTML=`${f.label}<span class="hint">${f.hint||'&nbsp;'}</span>
+        <select id="c_${f.key}"><option value="">(unknown)</option><option value="1">Yes</option><option value="0">No</option></select>`;
+    }
+    host.appendChild(l);
+  }
+}
+buildForm();
+
+function readForm(){
+  const data={_imputed:{}};
+  for(const f of CLIN){
+    const el=document.getElementById('c_'+f.key);
+    let raw=el.value;
+    if(raw===''||raw===null){
+      // impute: num -> mean(median proxy), bin -> 0 (most common)
+      data[f.key]= f.type==='num'? f.mean : 0;
+      data._imputed[f.key]=true;
+    } else {
+      data[f.key]= f.type==='num'? parseFloat(raw) : parseInt(raw);
+    }
+  }
+  return data;
+}
+function clearForm(){ CLIN.forEach(f=>document.getElementById('c_'+f.key).value=''); }
+function fillExample(kind){
+  const low ={age:27,ga:22,bmi:23,nt:1.3,hba1c:5.0,dm:0,fh:0,prev:0,inf:0,ter:0,folic:1,smoke:0};
+  const high={age:39,ga:22,bmi:33,nt:2.8,hba1c:6.8,dm:1,fh:1,prev:1,inf:0,ter:1,folic:0,smoke:1};
+  const d = kind==='low'?low:high;
+  for(const f of CLIN){ document.getElementById('c_'+f.key).value = d[f.key]; }
+}
+
+/* =================== image handling =================== */
+const fileInput=document.getElementById('file');
+fileInput.onchange=e=>{ const f=e.target.files[0]; if(f){ const r=new FileReader(); r.onload=ev=>handleImage(ev.target.result); r.readAsDataURL(f);} };
+// drag & drop
+const drop=document.getElementById('drop');
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.style.borderColor='var(--brand)';}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.style.borderColor='';}));
+drop.addEventListener('drop',e=>{const f=e.dataTransfer.files[0]; if(f){const r=new FileReader();r.onload=ev=>handleImage(ev.target.result);r.readAsDataURL(f);}});
+
+function handleImage(src){
+  const img=new Image();
+  img.onload=()=>{
+    const c=document.getElementById('procCanvas'), ctx=c.getContext('2d');
+    ctx.drawImage(img,0,0,224,224);
+    let d=ctx.getImageData(0,0,224,224), p=d.data;
+    // grayscale + collect
+    const gray=new Float32Array(224*224);
+    let sum=0;
+    for(let i=0;i<224*224;i++){
+      const r=p[i*4],g=p[i*4+1],b=p[i*4+2];
+      const y=(0.299*r+0.587*g+0.114*b)/255;
+      gray[i]=y; sum+=y;
+    }
+    const mean=sum/gray.length;
+    // normalize to 0..1 display & compute std
+    let varsum=0;
+    for(let i=0;i<gray.length;i++){ varsum+=(gray[i]-mean)*(gray[i]-mean); const v=Math.round(gray[i]*255); p[i*4]=p[i*4+1]=p[i*4+2]=v; p[i*4+3]=255; }
+    ctx.putImageData(d,0,0);
+    const std=Math.sqrt(varsum/gray.length);
+    // Sobel edges
+    const {edgeDensity, mag}=sobel(gray,224,224);
+    STATE.img={ intensity:mean, contrast:std, edges:edgeDensity, gray, mag };
+    showImgFeatures();
+    document.getElementById('toClinical').disabled=false;
+    renderImageRisk();
+  };
+  img.src=src;
+}
+
+function sobel(gray,w,h){
+  const mag=new Float32Array(w*h); let count=0,maxm=0;
+  const gx=[-1,0,1,-2,0,2,-1,0,1], gy=[-1,-2,-1,0,0,0,1,2,1];
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+    let sx=0,sy=0,k=0;
+    for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){ const val=gray[(y+j)*w+(x+i)]; sx+=gx[k]*val; sy+=gy[k]*val; k++; }
+    const m=Math.sqrt(sx*sx+sy*sy); mag[y*w+x]=m; if(m>maxm)maxm=m;
+  }
+  // edge density = fraction of strong edges
+  const thr=0.25;
+  for(let i=0;i<mag.length;i++){ if(maxm>0)mag[i]/=maxm; if(mag[i]>thr)count++; }
+  return {edgeDensity:count/mag.length, mag};
+}
+
+function showImgFeatures(){
+  const f=STATE.img;
+  document.getElementById('imgFeatures').innerHTML=
+    `<div class="kv"><span>Mean intensity</span><b>${f.intensity.toFixed(3)}</b></div>
+     <div class="kv"><span>Contrast (std)</span><b>${f.contrast.toFixed(3)}</b></div>
+     <div class="kv"><span>Edge density</span><b>${f.edges.toFixed(3)}</b></div>
+     <div class="muted" style="font-size:.76rem;margin-top:8px">These form the image feature vector (the CNN embedding stand-in).</div>`;
+}
+
+function loadDemoImage(){
+  // synthesize an ultrasound-like grayscale image on a canvas, then feed it in
+  const c=document.createElement('canvas'); c.width=256;c.height=256; const x=c.getContext('2d');
+  x.fillStyle='#000'; x.fillRect(0,0,256,256);
+  // speckle
+  const im=x.createImageData(256,256);
+  for(let i=0;i<256*256;i++){ const n=Math.random()*70; im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=n; im.data[i*4+3]=255; }
+  x.putImageData(im,0,0);
+  // fan / cone shape with brighter curved structures (heart-like)
+  x.save(); x.beginPath(); x.moveTo(128,10); x.lineTo(30,246); x.lineTo(226,246); x.closePath(); x.clip();
+  const grd=x.createRadialGradient(128,150,10,128,150,140); grd.addColorStop(0,'rgba(180,180,180,.55)'); grd.addColorStop(1,'rgba(20,20,20,0)');
+  x.fillStyle=grd; x.fillRect(0,0,256,256);
+  x.strokeStyle='rgba(230,230,230,.8)'; x.lineWidth=3;
+  x.beginPath(); x.arc(120,150,38,0.3,5.4); x.stroke();
+  x.beginPath(); x.arc(140,160,20,0,6.2); x.stroke();
+  x.beginPath(); x.ellipse(120,150,46,54,0.4,0,6.3); x.strokeStyle='rgba(200,200,200,.5)'; x.stroke();
+  x.restore();
+  handleImage(c.toDataURL());
+}
+
+/* =================== Grad-CAM-style heatmap =================== */
+function drawCAM(){
+  if(!STATE.img) return;
+  const targets=['camCanvas','camCanvas2','reportCam'].map(id=>document.getElementById(id)).filter(Boolean);
+  if(!targets.length) return;
+  const {gray,mag}=STATE.img;
+  // smooth the magnitude a little for a CAM-like blob feel
+  const w=224,h=224, sm=new Float32Array(w*h);
+  const R=4;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    let s=0,n=0;
+    for(let j=-R;j<=R;j+=2)for(let i=-R;i<=R;i+=2){ const yy=y+j,xx=x+i; if(yy>=0&&yy<h&&xx>=0&&xx<w){s+=mag[yy*w+xx];n++;} }
+    sm[y*w+x]=s/n;
+  }
+  let mx=0; for(let i=0;i<sm.length;i++) if(sm[i]>mx)mx=sm[i];
+  const d=targets[0].getContext('2d').createImageData(w,h);
+  for(let i=0;i<w*h;i++){
+    const base=gray[i]*255;
+    const t=mx>0?sm[i]/mx:0;
+    const [r,g,b]=jet(t);
+    const a=0.55*t; // overlay strength
+    d.data[i*4]  =base*(1-a)+r*a;
+    d.data[i*4+1]=base*(1-a)+g*a;
+    d.data[i*4+2]=base*(1-a)+b*a;
+    d.data[i*4+3]=255;
+  }
+  targets.forEach(c=>c.getContext('2d').putImageData(d,0,0));
+}
+function jet(t){ // 0..1 -> blue->cyan->yellow->red
+  t=Math.max(0,Math.min(1,t));
+  const r=Math.max(0,Math.min(1, t<0.5? (t-0.25)*4 : 1));
+  const g=Math.max(0,Math.min(1, t<0.5? t*2 : (1-t)*2 + .2));
+  const b=Math.max(0,Math.min(1, t<0.5? 1 : (0.75-t)*4));
+  return [r*255,g*255,b*255];
+}
+
+/* =================== image-only analysis (step 2) =================== */
+function fmtPct(p){ return (p*100).toFixed(1)+'%'; }
+function renderImageRisk(){
+  if(!STATE.img) return;
+  document.getElementById('imgRiskEmpty').style.display='none';
+  document.getElementById('imgRiskResult').style.display='block';
+  const im=imageContribs(STATE.img);
+  const p=sigmoid(im.logit);
+  const [lab,cls,col]=levelOf(p);
+  const pn=document.getElementById('imgProbNum'); pn.textContent=fmtPct(p); pn.style.color=col;
+  const lv=document.getElementById('imgRiskLevel'); lv.textContent=lab+' (image only)'; lv.className='pill '+cls;
+  document.getElementById('imgGauge').innerHTML=barGauge(p);
+  const items=im.out.filter(o=>Math.abs(o.contrib)>1e-6).sort((a,b)=>Math.abs(b.contrib)-Math.abs(a.contrib));
+  document.getElementById('imgShapChart').innerHTML = items.length
+    ? shapSVG(items)
+    : '<p class="muted" style="font-size:.85rem">This image sits near the average, so no single feature pushes the score strongly.</p>';
+  drawCAM();
+}
+function branchCard(name,p,top){
+  const [lab,cls,col]=levelOf(p);
+  return `<div class="card" style="margin:0">
+    <div style="font-weight:700">${name}</div>
+    <div style="font-size:1.7rem;font-weight:750;color:${col};font-variant-numeric:tabular-nums">${fmtPct(p)}</div>
+    <span class="pill ${cls}">${lab}</span>
+    ${top?`<div class="muted" style="font-size:.8rem;margin-top:8px">Main factor: <b>${top.label}</b> (${top.contrib>0?'raises':'lowers'} risk)</div>`:''}
+  </div>`;
+}
+
+/* =================== predict =================== */
+function computeAndGo(){
+  STATE.clinical=readForm();
+  predict();
+  go('risk');
+}
+function predict(){
+  const cl=clinicalContribs(STATE.clinical);
+  const im=imageContribs(STATE.img);
+  const pFus=sigmoid(fusionLogit(cl,im));
+  const pImg=sigmoid(im.logit);
+  const pClin=sigmoid(cl.logit);
+  STATE.result={cl,im,pFus,pImg,pClin};
+  renderRisk(); renderExplain(); renderReport();
+}
+/* =================== printable case report =================== */
+function drawGray(canvasId){
+  const c=document.getElementById(canvasId); if(!c||!STATE.img) return;
+  const ctx=c.getContext('2d'); const {gray}=STATE.img;
+  const d=ctx.createImageData(224,224);
+  for(let i=0;i<224*224;i++){ const v=gray[i]*255; d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=v; d.data[i*4+3]=255; }
+  ctx.putImageData(d,0,0);
+}
+function renderReport(){
+  if(!STATE.result) return;
+  document.getElementById('reportEmpty').style.display='none';
+  document.getElementById('reportResult').style.display='block';
+  const {cl,im,pFus,pImg,pClin}=STATE.result;
+  const [lab,cls,col]=levelOf(pFus);
+  document.getElementById('repMeta').textContent='Generated '+new Date().toLocaleString();
+  document.getElementById('repHeadline').innerHTML=
+    `<div class="big-prob" style="color:${col}">${fmtPct(pFus)}</div>
+     <div class="muted" style="font-size:.8rem">fused risk probability</div>
+     <div style="margin-top:8px"><span class="pill ${cls}">${lab} RISK</span></div>`;
+  document.getElementById('repTable').innerHTML=
+    `<table class="mini"><tr><th>Model</th><th>Risk</th><th>Level</th></tr>
+     <tr><td>Image-only (E1)</td><td>${fmtPct(pImg)}</td><td>${levelOf(pImg)[0]}</td></tr>
+     <tr><td>Clinical-only (E2)</td><td>${fmtPct(pClin)}</td><td>${levelOf(pClin)[0]}</td></tr>
+     <tr><td><b>Fusion (E3)</b></td><td><b>${fmtPct(pFus)}</b></td><td><b>${lab}</b></td></tr></table>`;
+  const topC=[...cl.out].filter(o=>Math.abs(o.contrib)>1e-6).sort((a,b)=>Math.abs(b.contrib)-Math.abs(a.contrib)).slice(0,5);
+  document.getElementById('repClin').innerHTML = topC.length
+    ? topC.map(o=>`<li>${o.label} &mdash; <b style="color:${o.contrib>0?'#c0392b':'#3d5a99'}">${o.contrib>0?'raises':'lowers'} risk</b>${o.imputed?' (imputed)':''}</li>`).join('')
+    : '<li class="muted">No strong clinical signal.</li>';
+  const topI=[...im.out].sort((a,b)=>Math.abs(b.contrib)-Math.abs(a.contrib)).slice(0,3);
+  document.getElementById('repImg').innerHTML = topI.map(o=>`<li>${o.label} &mdash; ${o.contrib>0?'raises':'lowers'} risk</li>`).join('');
+  document.getElementById('repInputs').innerHTML = CLIN.map(f=>{
+    const v=STATE.clinical[f.key]; const imp=STATE.clinical._imputed&&STATE.clinical._imputed[f.key];
+    const disp = f.type==='bin'? (v?'Yes':'No') : (Number.isInteger(v)?v:(+v).toFixed(2));
+    return `<div class="kv"><span>${f.label}</span><b>${disp}${imp?' *':''}</b></div>`;
+  }).join('');
+  drawGray('reportProc'); drawCAM();
+}
+function renderRisk(){
+  document.getElementById('riskEmpty').style.display='none';
+  document.getElementById('riskResult').style.display='block';
+  const {pFus,pImg,pClin}=STATE.result;
+  const [lab,cls,col]=levelOf(pFus);
+  document.getElementById('probNum').textContent=(pFus*100).toFixed(1)+'%';
+  document.getElementById('probNum').style.color=col;
+  const lv=document.getElementById('riskLevel'); lv.textContent=lab+' RISK'; lv.className='pill '+cls;
+  document.getElementById('gauge').innerHTML=barGauge(pFus);
+  // combine both analyses side by side
+  const {cl,im}=STATE.result;
+  const topImg=[...im.out].sort((a,b)=>Math.abs(b.contrib)-Math.abs(a.contrib))[0];
+  const topClin=[...cl.out].filter(o=>Math.abs(o.contrib)>1e-6).sort((a,b)=>Math.abs(b.contrib)-Math.abs(a.contrib))[0];
+  document.getElementById('combineSummary').innerHTML=
+    branchCard('Image analysis (E1)',pImg,topImg)+branchCard('Clinical analysis (E2)',pClin,topClin);
+  document.getElementById('modelCompare').innerHTML=
+    compareBar('Image-only (E1)',pImg)+compareBar('Clinical-only (E2)',pClin)+compareBar('Fusion (E3)',pFus,true);
+}
+function barGauge(p){
+  const W=380,H=26, x=p*W;
+  return `<svg viewBox="0 0 ${W} ${H+34}" width="100%" style="max-width:420px">
+    <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#2e8b57"/><stop offset="0.15" stop-color="#2e8b57"/><stop offset="0.15" stop-color="#d79412"/><stop offset="0.40" stop-color="#d79412"/><stop offset="0.40" stop-color="#c0392b"/><stop offset="1" stop-color="#c0392b"/></linearGradient></defs>
+    <rect x="0" y="6" width="${W}" height="${H}" rx="13" fill="url(#g)" opacity="0.85"/>
+    <polygon points="${x-7},0 ${x+7},0 ${x},10" fill="var(--ink)"/>
+    <rect x="${x-1.5}" y="4" width="3" height="${H+4}" fill="var(--ink)"/>
+    <text x="4" y="${H+28}" font-size="11" fill="var(--muted)">0%</text>
+    <text x="${W*0.15-8}" y="${H+28}" font-size="11" fill="var(--muted)">15</text>
+    <text x="${W*0.40-8}" y="${H+28}" font-size="11" fill="var(--muted)">40</text>
+    <text x="${W-26}" y="${H+28}" font-size="11" fill="var(--muted)">100%</text>
+  </svg>`;
+}
+function compareBar(name,p,hl){
+  const col=levelOf(p)[2];
+  return `<div style="margin:9px 0">
+    <div style="display:flex;justify-content:space-between;font-size:.84rem;${hl?'font-weight:700':''}">
+      <span>${name}</span><span style="font-variant-numeric:tabular-nums">${(p*100).toFixed(1)}%</span></div>
+    <div style="background:var(--line);border-radius:7px;height:14px;overflow:hidden;margin-top:3px">
+      <div style="width:${(p*100).toFixed(1)}%;height:100%;background:${col};${hl?'':'opacity:.65'}"></div></div>
+  </div>`;
+}
+
+/* =================== explanations =================== */
+function renderExplain(){
+  document.getElementById('explainEmpty').style.display='none';
+  document.getElementById('explainResult').style.display='block';
+  drawCAM();
+  // SHAP for clinical
+  const items=STATE.result.cl.out.filter(o=>Math.abs(o.contrib)>1e-6)
+     .sort((a,b)=>Math.abs(b.contrib)-Math.abs(a.contrib));
+  document.getElementById('shapChart').innerHTML=shapSVG(items);
+}
+function shapSVG(items){
+  if(!items.length) return '<p class="muted">No clinical signal (all near baseline).</p>';
+  const maxA=Math.max(...items.map(i=>Math.abs(i.contrib)),0.1);
+  const rowH=26, W=360, mid=W*0.52, pad=6, H=items.length*rowH+pad*2;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:420px">`;
+  s+=`<line x1="${mid}" y1="0" x2="${mid}" y2="${H}" stroke="var(--line)"/>`;
+  items.forEach((it,i)=>{
+    const y=pad+i*rowH;
+    const len=(Math.abs(it.contrib)/maxA)*(W*0.34);
+    const pos=it.contrib>0;
+    const x=pos?mid:mid-len, w=len, col=pos?'#c0392b':'#3d5a99';
+    s+=`<rect x="${x}" y="${y+4}" width="${w}" height="${rowH-12}" rx="3" fill="${col}"/>`;
+    s+=`<text x="${mid+(pos?6:-6)}" y="${y+rowH/2+3}" text-anchor="${pos?'start':'end'}" font-size="10.5" fill="var(--ink)">${it.label}${it.imputed?' *':''}</text>`;
+  });
+  const anyImp=items.some(i=>i.imputed);
+  s+=`</svg><div class="muted" style="font-size:.74rem;margin-top:4px">${anyImp?'* value was missing and imputed. ':''}Bar length = strength of effect on the log-odds.</div>`;
+  return s;
+}
+
+/* =================== evaluation on synthetic data =================== */
+function runEval(){
+  const prev=parseFloat(document.getElementById('prevSel').value);
+  const N=500; const rows=[];
+  for(let i=0;i<N;i++){
+    const positive=Math.random()<prev;
+    // generate clinical features: shift distributions for positives
+    const d={_imputed:{}};
+    for(const f of CLIN){
+      if(f.type==='num'){
+        let base=randn()*f.sd + f.mean;
+        if(positive) base += f.w*f.sd* (0.9+Math.random()*0.6); // push along weight direction
+        d[f.key]=base;
+      } else {
+        let pr = 0.15 + (positive? Math.max(0,f.w)*0.45 : 0) + (positive&&f.w<0?0: (f.w<0&&!positive?0.3:0));
+        pr=Math.min(0.9,Math.max(0.03,pr));
+        d[f.key]= Math.random()<pr?1:0;
+      }
+    }
+    // image features
+    const imf={};
+    for(const f of IMG){ let v=randn()*f.sd+f.mean; if(positive) v+= f.w*f.sd*(0.8+Math.random()*0.6); imf[f.key]=v; }
+    const cl=clinicalContribs(d), im=imageContribs(imf);
+    rows.push({y:positive?1:0,
+      pImg:sigmoid(im.logit), pClin:sigmoid(cl.logit), pFus:sigmoid(fusionLogit(cl,im))});
+  }
+  const mImg=metrics(rows,'pImg'), mClin=metrics(rows,'pClin'), mFus=metrics(rows,'pFus');
+  const out=document.getElementById('evalOut');
+  out.innerHTML=
+    `<div class="grid3">
+      ${metricCard('Image-only (E1)',mImg)}
+      ${metricCard('Clinical-only (E2)',mClin)}
+      ${metricCard('Fusion (E3)',mFus,true)}
+     </div>
+     <div class="grid2" style="margin-top:14px">
+       <div class="card" style="margin:0"><h3 style="margin-top:0">Fusion confusion matrix (threshold 0.5)</h3>${confMatrix(mFus)}</div>
+       <div class="card" style="margin:0"><h3 style="margin-top:0">ROC curves</h3>${rocSVG([['Image',mImg,'#3d5a99'],['Clinical',mClin,'#d79412'],['Fusion',mFus,'#0e7c86']])}</div>
+     </div>
+     <p class="muted" style="font-size:.78rem;margin-top:10px">Synthetic data, ${N} patients, prevalence ${(prev*100).toFixed(0)}%. Illustrates the metrics pipeline (R6); real figures come from the Phase-2 paired dataset.</p>`;
+}
+function randn(){ let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+function metrics(rows,key){
+  const thr=0.5; let tp=0,fp=0,tn=0,fn=0;
+  for(const r of rows){ const pred=r[key]>=thr?1:0;
+    if(r.y&&pred)tp++; else if(!r.y&&pred)fp++; else if(!r.y&&!pred)tn++; else fn++; }
+  const acc=(tp+tn)/rows.length;
+  const prec=tp/(tp+fp||1), rec=tp/(tp+fn||1), spec=tn/(tn+fp||1);
+  const f1=2*prec*rec/((prec+rec)||1);
+  // AUC via rank
+  const pos=rows.filter(r=>r.y).map(r=>r[key]), neg=rows.filter(r=>!r.y).map(r=>r[key]);
+  let auc=0; for(const a of pos)for(const b of neg){ auc+= a>b?1:(a===b?0.5:0); } auc=auc/((pos.length*neg.length)||1);
+  // roc points
+  const roc=rocPoints(rows,key);
+  return {tp,fp,tn,fn,acc,prec,rec,spec,f1,auc,roc};
+}
+function rocPoints(rows,key){
+  const sorted=[...rows].sort((a,b)=>b[key]-a[key]);
+  const P=rows.filter(r=>r.y).length, Nn=rows.length-P; let tp=0,fp=0; const pts=[[0,0]];
+  for(const r of sorted){ if(r.y)tp++; else fp++; pts.push([fp/(Nn||1),tp/(P||1)]); }
+  return pts;
+}
+function metricCard(name,m,hl){
+  return `<div class="card" style="margin:0;${hl?'border-color:var(--brand);border-width:2px':''}">
+    <div style="font-weight:700;${hl?'color:var(--brand)':''}">${name}</div>
+    <div class="kv"><span>ROC-AUC</span><b>${m.auc.toFixed(3)}</b></div>
+    <div class="kv"><span>Sensitivity</span><b>${m.rec.toFixed(3)}</b></div>
+    <div class="kv"><span>Specificity</span><b>${m.spec.toFixed(3)}</b></div>
+    <div class="kv"><span>Precision</span><b>${m.prec.toFixed(3)}</b></div>
+    <div class="kv"><span>F1</span><b>${m.f1.toFixed(3)}</b></div>
+    <div class="kv"><span>Accuracy</span><b>${m.acc.toFixed(3)}</b></div>
+  </div>`;
+}
+function confMatrix(m){
+  return `<table class="mini" style="text-align:center">
+    <tr><th></th><th>Pred +</th><th>Pred &minus;</th></tr>
+    <tr><th>Actual +</th><td style="background:#e4f3ea;font-weight:700">${m.tp}</td><td style="background:#fbe3e0">${m.fn}</td></tr>
+    <tr><th>Actual &minus;</th><td style="background:#fbe3e0">${m.fp}</td><td style="background:#e4f3ea;font-weight:700">${m.tn}</td></tr>
+  </table><p class="muted" style="font-size:.76rem;margin-top:8px">Green = correct. Under imbalance, watch the false negatives (missed CHD).</p>`;
+}
+function rocSVG(series){
+  const S=200;
+  let s=`<svg viewBox="0 0 ${S+30} ${S+30}" width="100%" style="max-width:260px">`;
+  s+=`<rect x="25" y="5" width="${S}" height="${S}" fill="none" stroke="var(--line)"/>`;
+  s+=`<line x1="25" y1="${S+5}" x2="${S+25}" y2="5" stroke="var(--line)" stroke-dasharray="3 3"/>`;
+  for(const [name,m,col] of series){
+    let path='';
+    m.roc.forEach((p,i)=>{ const x=25+p[0]*S, y=5+(1-p[1])*S; path+=(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)+' '; });
+    s+=`<path d="${path}" fill="none" stroke="${col}" stroke-width="2"/>`;
+  }
+  s+=`<text x="25" y="${S+22}" font-size="10" fill="var(--muted)">FPR</text>`;
+  s+=`<text x="2" y="14" font-size="10" fill="var(--muted)">TPR</text></svg>`;
+  s+=`<div class="legend">`+series.map(([n,m,c])=>`<span><span class="sw" style="background:${c}"></span>${n} (${m.auc.toFixed(2)})</span>`).join('')+`</div>`;
+  return s;
+}
+
+/* render architecture diagram (inline SVG) */
+document.getElementById('archDiagram').innerHTML=`
+<svg viewBox="0 0 720 210" width="100%" style="max-width:720px">
+  <style>
+    .bx{fill:var(--brand-soft);stroke:var(--brand);stroke-width:1.5;rx:8}
+    .tx{font:600 12px 'Segoe UI',sans-serif;fill:var(--ink)}
+    .ar{stroke:var(--muted);stroke-width:1.6;fill:none;marker-end:url(#ah)}
+  </style>
+  <defs><marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--muted)"/></marker></defs>
+  <rect class="bx" x="10" y="20" width="120" height="44" rx="8"/><text class="tx" x="24" y="46">Ultrasound image</text>
+  <rect class="bx" x="10" y="146" width="120" height="44" rx="8"/><text class="tx" x="30" y="172">Clinical form</text>
+  <rect class="bx" x="180" y="20" width="150" height="44" rx="8"/><text class="tx" x="196" y="40">Preprocess + CNN</text><text class="tx" x="214" y="56" style="font-weight:400">image features</text>
+  <rect class="bx" x="180" y="146" width="150" height="44" rx="8"/><text class="tx" x="196" y="166">Clean + scale + ML</text><text class="tx" x="210" y="182" style="font-weight:400">clinical features</text>
+  <rect class="bx" x="390" y="83" width="130" height="44" rx="8"/><text class="tx" x="408" y="103">Feature fusion</text><text class="tx" x="420" y="119" style="font-weight:400">+ classifier</text>
+  <rect class="bx" x="575" y="20" width="130" height="44" rx="8"/><text class="tx" x="600" y="46">Risk + level</text>
+  <rect class="bx" x="575" y="146" width="130" height="44" rx="8"/><text class="tx" x="588" y="166">Grad-CAM + SHAP</text><text class="tx" x="610" y="182" style="font-weight:400">explanations</text>
+  <path class="ar" d="M130,42 L178,42"/><path class="ar" d="M130,168 L178,168"/>
+  <path class="ar" d="M330,42 C360,42 365,95 388,100"/><path class="ar" d="M330,168 C360,168 365,118 388,110"/>
+  <path class="ar" d="M520,98 C545,98 550,45 573,43"/><path class="ar" d="M520,112 C545,112 550,160 573,165"/>
+</svg>`;
+</script>
+</body>
+</html>
